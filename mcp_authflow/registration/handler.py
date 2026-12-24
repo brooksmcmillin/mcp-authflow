@@ -29,6 +29,7 @@ from mcp_authflow.registration.base import (
     RegisteredClient,
 )
 from mcp_authflow.responses import (
+    OAUTH_NO_CACHE_HEADERS,
     invalid_client,
     invalid_redirect_uri,
     invalid_request,
@@ -249,7 +250,9 @@ def build_register_handler(
                 )
 
         logger.info("DCR: registered client %s", client.client_id)
-        return JSONResponse(_build_response_body(client), status_code=201)
+        return JSONResponse(
+            _build_response_body(client), status_code=201, headers=OAUTH_NO_CACHE_HEADERS
+        )
 
     return register_handler
 
