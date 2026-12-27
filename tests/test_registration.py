@@ -145,6 +145,7 @@ class TestRegisterHandler:
             },
         )
         assert resp.status_code == 201
+        assert resp.headers["cache-control"] == "no-store"
         body = resp.json()
         assert body["grant_types"] == ["client_credentials"]
         assert body["token_endpoint_auth_method"] == "client_secret_post"
