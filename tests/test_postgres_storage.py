@@ -552,6 +552,26 @@ class TestInitialize:
         assert storage._pool is mock_pool
 
     @pytest.mark.asyncio
+    async def test_initialize_reuses_existing_pool(self) -> None:
+        storage = PostgresTokenStorage(database_url="postgresql://test:test@localhost/test")
+        pool = MagicMock(close=AsyncMock())
+        conn = _mock_conn()
+        conn.fetch = AsyncMock(return_value=_schema_rows())
+        _patch_pool_on(pool, conn)
+
+        with patch("asyncpg.create_pool", new=AsyncMock(return_value=pool)) as mock_create:
+            await storage.initialize()
+            await storage.initialize()
+
+        mock_create.assert_awaited_once()
+        conn.fetch.assert_awaited_once()
+        pool.close.assert_not_awaited()
+        assert storage._pool is pool
+
+        await storage.close()
+        pool.close.assert_awaited_once_with()
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("error_type", [SchemaDriftError, RuntimeError, CancelledError])
     @pytest.mark.parametrize("close_error_type", [None, RuntimeError, CancelledError])
     async def test_initialize_cleans_up_when_schema_verification_fails(

@@ -53,7 +53,10 @@ class PostgresTokenStorage(TokenStorage):
         self._pool: asyncpg.Pool | None = None
 
     async def initialize(self) -> None:
-        """Initialize the database connection pool."""
+        """Initialize the pool; subsequent calls reuse it until closed."""
+        if self._pool is not None:
+            return
+
         if not self.database_url:
             raise StorageConfigError(
                 "DATABASE_URL environment variable is required for token storage"
