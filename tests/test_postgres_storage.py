@@ -552,6 +552,58 @@ class TestInitialize:
         assert storage._pool is mock_pool
 
     @pytest.mark.asyncio
+    async def test_initialize_reuses_pool_until_closed(self) -> None:
+        storage = PostgresTokenStorage(database_url="postgresql://test:test@localhost/test")
+        pool = MagicMock(close=AsyncMock())
+        next_pool = MagicMock(close=AsyncMock())
+        conn = _mock_conn()
+        conn.fetch = AsyncMock(return_value=_schema_rows())
+        _patch_pool_on(pool, conn)
+        _patch_pool_on(next_pool, conn)
+
+        with patch("asyncpg.create_pool", new=AsyncMock(side_effect=[pool, next_pool])) as create:
+            await storage.initialize()
+            await storage.initialize()
+
+            assert storage._pool is pool
+            create.assert_awaited_once()
+            conn.fetch.assert_awaited_once()
+            pool.close.assert_not_awaited()
+
+            await storage.close()
+            pool.close.assert_awaited_once_with()
+
+            await storage.initialize()
+            assert storage._pool is next_pool
+            assert create.await_count == 2
+            await storage.close()
+            next_pool.close.assert_awaited_once_with()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("error_type", [RuntimeError, CancelledError])
+    async def test_initialize_creates_new_pool_after_close_error(
+        self, error_type: type[BaseException]
+    ) -> None:
+        storage = PostgresTokenStorage(database_url="postgresql://test:test@localhost/test")
+        error = error_type("close failed")
+        pool = MagicMock(close=AsyncMock(side_effect=error))
+        next_pool = MagicMock(close=AsyncMock())
+        conn = _mock_conn()
+        conn.fetch = AsyncMock(return_value=_schema_rows())
+        _patch_pool_on(pool, conn)
+        _patch_pool_on(next_pool, conn)
+
+        with patch("asyncpg.create_pool", new=AsyncMock(side_effect=[pool, next_pool])):
+            await storage.initialize()
+            with pytest.raises(error_type) as exc_info:
+                await storage.close()
+            assert exc_info.value is error
+
+            await storage.initialize()
+            assert storage._pool is next_pool
+            await storage.close()
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("error_type", [SchemaDriftError, RuntimeError, CancelledError])
     @pytest.mark.parametrize("close_error_type", [None, RuntimeError, CancelledError])
     async def test_initialize_cleans_up_when_schema_verification_fails(

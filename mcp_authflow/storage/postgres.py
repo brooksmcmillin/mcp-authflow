@@ -53,7 +53,13 @@ class PostgresTokenStorage(TokenStorage):
         self._pool: asyncpg.Pool | None = None
 
     async def initialize(self) -> None:
-        """Initialize the database connection pool."""
+        """Initialize the pool and verify the schema, or reuse it until closed.
+
+        This lifecycle method is intended to be called sequentially.
+        """
+        if self._pool is not None:
+            return
+
         if not self.database_url:
             raise StorageConfigError(
                 "DATABASE_URL environment variable is required for token storage"
@@ -132,9 +138,12 @@ class PostgresTokenStorage(TokenStorage):
 
     async def close(self) -> None:
         """Close the database connection pool."""
-        if self._pool:
-            await self._pool.close()
-            self._pool = None
+        if self._pool is not None:
+            try:
+                await self._pool.close()
+            finally:
+                # asyncpg terminates the pool if close() fails or is cancelled.
+                self._pool = None
             logger.info("Database connection pool closed")
 
     def _require_pool(self) -> "asyncpg.Pool":
