@@ -104,16 +104,17 @@ class TestStoreAndLoadToken:
         assert refresh["user_id"] == user_id
 
     async def test_load_returns_copy(self, storage: MemoryTokenStorage) -> None:
-        """Returned dict is a shallow copy — replacing a top-level key does not affect storage."""
+        """Mutating the returned record or its scopes must not affect later loads."""
         expires_at = int(time.time()) + 3600
         await storage.store_token("tok3", "c", ["read"], expires_at)
         data = await storage.load_token("tok3")
         assert data is not None
-        # Replace a top-level key — storage should be unaffected
         data["client_id"] = "tampered"
+        data["scopes"].append("write")
         data2 = await storage.load_token("tok3")
         assert data2 is not None
         assert data2["client_id"] == "c"
+        assert data2["scopes"] == ["read"]
 
     async def test_scopes_are_copied_on_store(self, storage: MemoryTokenStorage) -> None:
         """Mutating the original scopes list must not affect stored data."""
@@ -238,16 +239,17 @@ class TestStoreAndLoadRefreshToken:
         assert hash_token("expired_rt") not in storage._refresh_tokens
 
     async def test_load_returns_copy(self, storage: MemoryTokenStorage) -> None:
-        """Returned dict is a shallow copy — replacing a top-level key does not affect storage."""
+        """Mutating the returned record or its scopes must not affect later loads."""
         expires_at = int(time.time()) + 86400
         await storage.store_refresh_token("rt3", "c", ["read"], expires_at)
         data = await storage.load_refresh_token("rt3")
         assert data is not None
-        # Replace a top-level key — storage should be unaffected
         data["client_id"] = "tampered"
+        data["scopes"].append("write")
         data2 = await storage.load_refresh_token("rt3")
         assert data2 is not None
         assert data2["client_id"] == "c"
+        assert data2["scopes"] == ["read"]
 
 
 class TestDeleteRefreshToken:

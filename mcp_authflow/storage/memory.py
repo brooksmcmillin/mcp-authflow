@@ -15,6 +15,7 @@ class MemoryTokenStorage(TokenStorage):
 
     This implementation stores tokens in memory and does not persist them
     across restarts. Suitable for testing and development only.
+    Each access or refresh token load returns a fresh record and scope list.
     """
 
     def __init__(self) -> None:
@@ -90,7 +91,7 @@ class MemoryTokenStorage(TokenStorage):
             self._delete_from(store, token, label)
             return None
 
-        return token_data.copy()
+        return {**token_data, "scopes": token_data["scopes"].copy()}
 
     def _delete_from(self, store: dict[str, dict[str, Any]], token: str, label: str) -> None:
         """Delete a token record from the given dict."""
