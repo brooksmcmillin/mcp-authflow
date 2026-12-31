@@ -1,6 +1,8 @@
 # Quickstart
 
-A minimal authorization server: one `/token` endpoint that issues access tokens, one `/introspect` endpoint that resource servers query to validate them. The complete file is about 50 lines and is enough to authenticate an MCP client end-to-end over RFC 7662.
+This local token-storage demo uses `/token` to issue and store a token and `/introspect` to look it up and check whether it has expired. It does not implement a complete OAuth authorization flow or authenticate an MCP client.
+
+Do not deploy this example as-is. A production deployment must separately authenticate OAuth clients, enforce authorization for token issuance (including requested scopes), and restrict introspection to authorized callers.
 
 ## Install
 
@@ -8,13 +10,13 @@ A minimal authorization server: one `/token` endpoint that issues access tokens,
 pip install mcp-authflow
 ```
 
-For production, also install the PostgreSQL extra so tokens survive restarts:
+To try persistent token storage, also install the PostgreSQL extra:
 
 ```bash
 pip install mcp-authflow[postgres]
 ```
 
-## A minimal authorization server
+## Local token-storage demo
 
 ```python title="auth_server.py"
 import secrets
@@ -114,14 +116,14 @@ uvicorn auth_server:app --port 8000
 curl -s -X POST http://localhost:8000/token \
   -d "client_id=demo-client&scope=read" | jq
 
-# Inspect it (this is what a resource server would do)
+# Look up the token in the demo
 curl -s -X POST http://localhost:8000/introspect \
   -d "token=<paste-token-here>" | jq
 ```
 
 ## Swap to PostgreSQL
 
-For production, replace [`MemoryTokenStorage`][mcp_authflow.storage.MemoryTokenStorage] with [`PostgresTokenStorage`][mcp_authflow.storage.PostgresTokenStorage]:
+To keep demo tokens across restarts, replace [`MemoryTokenStorage`][mcp_authflow.storage.MemoryTokenStorage] with [`PostgresTokenStorage`][mcp_authflow.storage.PostgresTokenStorage]. This change only makes storage persistent; it does not add client authentication, authorization, or introspection access controls.
 
 ```python
 from mcp_authflow.storage import PostgresTokenStorage
